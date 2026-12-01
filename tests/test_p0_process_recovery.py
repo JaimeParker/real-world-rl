@@ -184,9 +184,12 @@ def test_legacy_hil_core_replay_keeps_unknown_provenance():
     original = buffer(InterventionReplayBuffer)
     row = transition(1)
     original.add(row["obs"], row["next_obs"], row["action"], row["reward"], row["done"], intervened=True)
+    legacy_state = replay_buffer_state_dict(original)
+    for key in ("intervened", "policy_actions", "human_action_mask", "override_mask"):
+        legacy_state.pop(key, None)
     restored = buffer(InterventionReplayBuffer)
     with pytest.warns(UserWarning, match="provenance"):
-        restore_buffer(restored, replay_buffer_state_dict(original))
+        restore_buffer(restored, legacy_state)
     assert len(restored) == 1
     assert restored.legacy_provenance_unknown
     assert not restored.intervened.any()

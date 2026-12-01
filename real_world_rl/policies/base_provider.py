@@ -138,7 +138,9 @@ def _restore_real_world_bc_agent(path: str, env: _SpacesOnlyEnv) -> Any:
         "hyperparameters", {}
     )
     if isinstance(hyperparameters, Mapping):
-        _apply_mapping(training_args, hyperparameters)
+        from rl_garden.common.checkpoint import holds_removed_path
+        _apply_mapping(training_args, {key: value for key, value in hyperparameters.items()
+                                       if not holds_removed_path(value)})
     _apply_mapping(training_args, _INFERENCE_ONLY_ARGS)
     return build_real_world_bc(training_args, env, None, logger=None, checkpoint_dir=None)
 

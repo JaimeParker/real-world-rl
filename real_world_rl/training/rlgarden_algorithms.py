@@ -84,13 +84,18 @@ def register_real_world_algorithms(registry, algorithms: Mapping[str, AlgorithmR
     (the entry-point module may be imported more than once); one registered
     with a different Args class is left to ``registry.register`` to reject.
     """
+    training_only = {
+        "residual_hil_serl": ("offline_dataset", "load_actor_checkpoint"),
+        "residual_hil_serl_hybrid": ("offline_dataset", "load_actor_checkpoint"),
+    } if algorithms is None else {}
     table = _ALGORITHMS if algorithms is None else algorithms
     for name, (args_cls, run_fn, algorithm_cls, build_agent) in table.items():
         existing = registry.entries().get(name)
         if existing is not None and existing.args_cls is args_cls:
             continue
         registry.register(
-            name, args_cls, run_fn, algorithm_cls=algorithm_cls, build_agent=build_agent
+            name, args_cls, run_fn, algorithm_cls=algorithm_cls, build_agent=build_agent,
+            **({"training_only_inputs": training_only[name]} if name in training_only else {}),
         )
 
 

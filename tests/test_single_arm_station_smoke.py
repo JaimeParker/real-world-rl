@@ -228,7 +228,7 @@ def _small_encoder() -> EncoderConfig:
 def _tiny_rlpd(args):
     return dataclasses.replace(
         args,
-        hidden_dim=16,
+        net_arch=(16, 16),
         discrete_hidden_dim=8,
         n_critics=2,
         buffer_size=16,

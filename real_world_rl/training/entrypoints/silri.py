@@ -261,6 +261,8 @@ def _run_learner(args) -> None:
     loop_owns_env = False
     try:
         agent = build_silri(dataclasses.replace(args, load_checkpoint=None), env, None, logger=logger, checkpoint_dir=checkpoint_dir)
+        if hasattr(agent, "run_config"):
+            agent.run_config = resolved_config
         agent.init_demo_buffer(args.demo_buffer_size, args.demo_data_ratio)
 
         loop = SilriLearnerLoop(

@@ -162,15 +162,17 @@ def test_high_utd_remainder_counts_as_one_train_call():
 
 
 @pytest.mark.parametrize("cls", _VARIANTS)
-def test_checkpoint_round_trip_keeps_weights_counter_and_metadata(cls, tmp_path):
-    overrides = dict(base_provider_spec="checkpoint:/runs/bc/final.pt?algo=real_world_bc", residual_bc_weight=0.5,
+@pytest.mark.parametrize("spec", ["checkpoint:/runs/bc/final.pt?algo=real_world_bc", "checkpoint:runs/bc/final.pt?algo=real_world_bc", "zero"])
+def test_checkpoint_round_trip_keeps_weights_counter_and_metadata(cls, tmp_path, spec):
+    overrides = dict(base_provider_spec=spec, residual_bc_weight=0.5,
                      critic_only_updates=3)
     agent = _filled_agent(cls, **overrides)
     agent.train(4)
     path = agent.save(tmp_path / "checkpoint.pt")
 
     hyperparameters = load_checkpoint_file(path, map_location="cpu")["metadata"]["hyperparameters"]
-    assert hyperparameters["base_provider"] == "checkpoint:/runs/bc/final.pt?algo=real_world_bc"
+    from rl_garden.common.checkpoint import REMOVED_PATH
+    assert hyperparameters["base_provider"] == (REMOVED_PATH if spec.startswith("checkpoint:/") else spec)
     assert hyperparameters["residual_scale"] == agent.residual_scale_vector()
     assert hyperparameters["residual_bc_weight"] == 0.5
     assert hyperparameters["critic_only_updates"] == 3

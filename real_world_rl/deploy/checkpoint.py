@@ -218,7 +218,8 @@ def _training_args_cls(algo: str) -> type:
 
 def restore_training_args(args: DeployArgs) -> Any:
     """The ``<algo>`` Args as the checkpoint's run trained them, with inference-only overrides."""
-    from rl_garden.common.checkpoint import load_checkpoint_file
+    from rl_garden.common.checkpoint import holds_removed_path, load_checkpoint_file
+    from rl_garden.training.stored_config import translate_stored_inputs
 
     training_args = _training_args_cls(args.algo)()
 
@@ -227,6 +228,17 @@ def restore_training_args(args: DeployArgs) -> Any:
     if config_path.exists():
         config = json.loads(config_path.read_text(encoding="utf-8"))
         saved = config.get("inputs", config.get("args", config))
+        if isinstance(saved, Mapping):
+            algorithm = {
+                "residual_hil_serl": "rlpd", "residual_hil_serl_hybrid": "rlpd_hybrid",
+                "hil_serl": "rlpd_hybrid", "serl": "rlpd", "real_world_bc": "bc",
+            }.get(args.algo, args.algo)
+            saved = translate_stored_inputs(
+                saved, phase="offline" if args.algo == "real_world_bc" else "online",
+                algorithm=algorithm,
+            )
+        else:
+            saved = {}
         saved_backend = saved.get("env_backend")
         if saved_backend in _DEPLOY_BACKENDS and saved_backend != args.env_backend:
             raise ValueError(
@@ -237,7 +249,8 @@ def restore_training_args(args: DeployArgs) -> Any:
     checkpoint = load_checkpoint_file(_checkpoint_file(args), map_location="cpu")
     hyperparameters = checkpoint.get("metadata", {}).get("hyperparameters", {})
     if isinstance(hyperparameters, Mapping):
-        _apply_mapping(training_args, hyperparameters)
+        _apply_mapping(training_args, {key: value for key, value in hyperparameters.items()
+                                       if not holds_removed_path(value)})
     if saved is not None:
         # Saved real-world fields are finalized before serialization; they own
         # the deployed env semantics, including over older checkpoint metadata.
@@ -570,8 +583,13 @@ def _compose_with_base_provider(args: DeployArgs, agent: Any, policy: Any, env: 
         make_base_provider,
     )
 
+    from rl_garden.common.checkpoint import holds_removed_path
+
+    spec = args.base_provider or agent.base_provider_spec
+    if not spec or holds_removed_path(spec):
+        raise ValueError("The checkpoint removed the local base provider path; pass --base-provider.")
     provider = make_base_provider(
-        args.base_provider or agent.base_provider_spec,
+        spec,
         device=args.device,
         observation_space=env.single_observation_space,
         action_space=env.single_action_space,

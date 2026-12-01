@@ -54,6 +54,12 @@ class InterventionReplayBuffer(ReplayBuffer):
     first transition.
     """
 
+    def _state_attrs(self) -> tuple[str, ...]:
+        columns = ("intervened", "policy_actions", "human_action_mask", "override_mask")
+        if self.store_onset:
+            columns += ("intervention_onset",)
+        return tuple(dict.fromkeys((*super()._state_attrs(), *columns)))
+
     def __init__(
         self,
         observation_space: spaces.Dict,

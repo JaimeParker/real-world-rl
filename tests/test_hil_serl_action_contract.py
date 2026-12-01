@@ -383,7 +383,7 @@ def test_build_rlpd_hybrid_trains_one_update_on_joint_action_widths(action_dim):
 
     args = RLPDHybridArgs(
         num_envs=1, buffer_size=64, buffer_device="cpu", batch_size=8, learning_starts=1,
-        hidden_dim=8, discrete_hidden_dim=8,
+        net_arch=(8, 8), discrete_hidden_dim=8,
     )
     agent = build_rlpd_hybrid(args, _SmokeVecEnv(action_dim), None, logger=None, checkpoint_dir=None)
     agent.learn(total_timesteps=16)

@@ -113,6 +113,8 @@ def test_legacy_native_replay_keeps_rows_without_inventing_expert_labels():
     target = make(store_base_actions=True, store_onset=True)
     add(source, 2)
     state = replay_buffer_state_dict(source)
+    for key in ("intervened", "policy_actions", "intervention_onset", "human_action_mask", "override_mask"):
+        state.pop(key, None)
     with pytest.warns(UserWarning, match="provenance"):
         restore_buffer(target, state)
     assert target.pos == source.pos
@@ -130,3 +132,45 @@ def test_legacy_plain_replay_remains_readable():
     restore_buffer(target, replay_buffer_state_dict(source))
     assert target.pos == 1
     assert not target.legacy_provenance_unknown
+
+
+@pytest.mark.parametrize("store_onset", [False, True])
+def test_native_replay_preserves_intervention_columns(store_onset):
+    from rl_garden.common.checkpoint import replay_buffer_state_dict
+    source, target = make(store_base_actions=True, store_onset=store_onset), make(store_base_actions=True, store_onset=store_onset)
+    obs = {"state": torch.zeros(1, 2)}
+    action = torch.zeros(1, 3)
+    source.add(obs, obs, action, torch.zeros(1), torch.ones(1), intervened=True,
+               policy_action=action + .1, base_actions=action, next_base_actions=action,
+               **({"intervention_onset": True} if store_onset else {}))
+    restore_buffer(target, replay_buffer_state_dict(source))
+    for key in ("intervened", "policy_actions", "human_action_mask", "override_mask"):
+        torch.testing.assert_close(getattr(target, key), getattr(source, key))
+    if store_onset:
+        torch.testing.assert_close(target.intervention_onset, source.intervention_onset)
+
+
+@pytest.mark.parametrize("kind", ["silri", "residual"])
+def test_agent_native_and_demo_sidecars_keep_intervention_columns(tmp_path, kind):
+    if kind == "silri":
+        from _silri_fakes import silri_agent, fill
+        source = silri_agent()
+        source.init_demo_buffer(buffer_size=32, demo_data_ratio=0.5)
+        fill(source, 8)
+        fill(source, 8, demo=True)
+        target = silri_agent()
+    else:
+        from test_residual_algorithm import _filled_agent
+        from _residual_fakes import residual_agent
+        from real_world_rl.algorithms.residual import ResidualRLPD
+        source = _filled_agent(ResidualRLPD)
+        target = residual_agent(ResidualRLPD)
+    target.init_demo_buffer(buffer_size=32, demo_data_ratio=0.5)
+    path = source.save(tmp_path / "checkpoint.pt", include_replay_buffer=True)
+    target.load(path, load_replay_buffer=True)
+    for name in ("replay_buffer", "offline_replay_buffer"):
+        first, second = getattr(source, name), getattr(target, name)
+        for key in ("intervened", "policy_actions", "human_action_mask", "override_mask"):
+            torch.testing.assert_close(getattr(first, key), getattr(second, key))
+        if first.store_onset:
+            torch.testing.assert_close(first.intervention_onset, second.intervention_onset)

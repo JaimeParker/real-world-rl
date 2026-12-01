@@ -412,3 +412,52 @@ def test_example_launcher_documents_device_exit_code():
     from real_world_rl.cli.errors import DEVICE_EXIT_CODE
     launcher = Path(__file__).resolve().parents[1] / "examples/deploy_real_robot.py"
     assert f"Exits {DEVICE_EXIT_CODE} on a robot" in ast.get_docstring(ast.parse(launcher.read_text()))
+
+
+@pytest.mark.parametrize("with_config", [False, True])
+def test_scrubbed_provider_path_restore(tmp_path, with_config):
+    import json
+    from real_world_rl.training.entrypoints.residual_hil_serl import build_residual_hil_serl
+    from test_residual_entrypoint import _args, _DeployEnv
+    from rl_garden.common.checkpoint import REMOVED_PATH, load_checkpoint_file
+    from real_world_rl.deploy.checkpoint import _compose_with_base_provider
+    path = tmp_path / "run" / "checkpoints" / "final.pt"
+    spec = "checkpoint:/runs/bc/final.pt?algo=real_world_bc"
+    agent = build_residual_hil_serl(_args(base_provider=spec), _DeployEnv(), None, None, None)
+    agent.save(path)
+    assert load_checkpoint_file(path, map_location="cpu")["metadata"]["hyperparameters"]["base_provider"] == REMOVED_PATH
+    if with_config:
+        (path.parent.parent / "config.json").write_text(json.dumps({"inputs": {"base_provider": spec}}))
+    args = DeployArgs(checkpoint=str(path), algo="residual_hil_serl")
+    restored = restore_training_args(args)
+    if with_config:
+        assert restored.base_provider == spec
+    else:
+        agent.base_provider_spec = restored.base_provider
+        with pytest.raises(ValueError, match="--base-provider"):
+            _compose_with_base_provider(args, agent, agent.policy, _DeployEnv())
+
+
+def test_arm_classifiers_accepts_batched_wrapper():
+    from types import SimpleNamespace
+    from rl_garden.envs.wrappers.batched_env import BatchedEnvWrapper
+    from real_world_rl.reward.outcome import ArmClassifiersWrapper
+    env = SimpleNamespace(num_envs=2, single_action_space=spaces.Box(-1, 1, (2,)))
+    wrapped = ArmClassifiersWrapper(BatchedEnvWrapper(env), {}, 0.5)
+    assert wrapped.num_envs == 2
+    assert wrapped.single_action_space is env.single_action_space
+
+
+def test_restore_translates_legacy_widths(tmp_path, monkeypatch):
+    import json
+    import rl_garden.common.checkpoint as checkpoints
+    path = tmp_path / "run" / "checkpoints" / "final.pt"
+    path.parent.mkdir(parents=True)
+    (path.parent.parent / "config.json").write_text(json.dumps({"inputs": {
+        "hidden_dim": 17, "actor_hidden_layers": 2, "critic_hidden_layers": 4,
+        "base_provider": "zero",
+    }}))
+    monkeypatch.setattr(checkpoints, "load_checkpoint_file", lambda *a, **k: {})
+    restored = restore_training_args(DeployArgs(checkpoint=str(path), algo="residual_hil_serl"))
+    assert restored.net_arch == {"pi": [17, 17], "qf": [17] * 4}
+    assert restored.base_provider == "zero"

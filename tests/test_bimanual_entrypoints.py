@@ -54,7 +54,7 @@ STATE_DIM = 2 * ARM_STATE_DIM
 LEADER_OPTIONS = {"action_space": "joint_abs", "num_joints": NUM_JOINTS, "script": [{"action": [0.0] * NUM_JOINTS}]}
 
 _RLPD_SIZES = dict(
-    hidden_dim=8, discrete_hidden_dim=8, n_critics=2, buffer_size=64, buffer_device="cpu", demo_buffer_size=16
+    net_arch=(8, 8), discrete_hidden_dim=8, n_critics=2, buffer_size=64, buffer_device="cpu", demo_buffer_size=16
 )
 _SILRI_SIZES = dict(
     buffer_size=64,
@@ -287,7 +287,7 @@ def test_deploy_restores_a_two_gripper_rlpd_hybrid_checkpoint(bimanual_backend, 
         episodes=1,
         max_steps_per_episode=2,
     )
-    training_args = RLPDHybridArgs(hidden_dim=8, discrete_hidden_dim=8, n_critics=2, buffer_size=8, buffer_device="cpu")
+    training_args = RLPDHybridArgs(net_arch=(8, 8), discrete_hidden_dim=8, n_critics=2, buffer_size=8, buffer_device="cpu")
     training_args.real_robot_bimanual = _config()
     env = build_deploy_env(args, training_args)
     saved = build_rlpd_hybrid(training_args, env, None, None, None, num_grippers=2)

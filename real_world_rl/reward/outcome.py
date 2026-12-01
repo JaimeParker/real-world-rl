@@ -16,8 +16,8 @@ class ExplicitRewardClassifierWrapper(RewardClassifierWrapper):
 class ArmClassifiersWrapper(RewardClassifierWrapper):
     """Independent per-arm labels; task wrapper owns the all-arms decision."""
     def __init__(self, env, classifiers, threshold):
-        import gymnasium as gym
-        gym.Wrapper.__init__(self, env)
+        from rl_garden.envs.wrappers.batched_env import BatchedEnvWrapper
+        BatchedEnvWrapper.__init__(self, env)
         self.classifiers, self.threshold = classifiers, threshold
 
     def step(self, action):

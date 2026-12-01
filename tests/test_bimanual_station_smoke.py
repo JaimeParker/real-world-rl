@@ -221,7 +221,7 @@ def _env_fields(daemons: dict[str, StationDaemon]) -> dict:
 def _rlpd_fields(daemons) -> dict:
     return dict(
         _env_fields(daemons),
-        hidden_dim=16,
+        net_arch=(16, 16),
         discrete_hidden_dim=8,
         n_critics=2,
         buffer_size=16,

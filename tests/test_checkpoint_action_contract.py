@@ -30,13 +30,15 @@ def test_actual_builders_accept_legacy_checkpoint_and_reject_loaded_action_buffe
     from real_world_rl.training.entrypoints.hil_serl import HilSerlArgs, build_hil_agent
     from real_world_rl.training.entrypoints.residual_hil_serl import ResidualHilSerlArgs, build_residual_hil_serl
     from real_world_rl.training.entrypoints.silri import SilriArgs, build_silri
-    common = dict(hidden_dim=8, discrete_hidden_dim=8, buffer_size=8, buffer_device="cpu")
+    common = dict(net_arch=(8, 8), discrete_hidden_dim=8, buffer_size=8, buffer_device="cpu")
     if method == "hil":
         args, build = HilSerlArgs(**common), build_hil_agent
     elif method.startswith("residual"):
         args = ResidualHilSerlArgs(**common, base_provider="zero", residual_variant=method.split("_")[1])
         build = build_residual_hil_serl
     else:
+        common.pop("net_arch")
+        common["hidden_dim"] = 8
         args = SilriArgs(**common, feature_dim=8, behavior_hidden_dims=(8,), lambda_hidden_dims=(8,),
                          discrete_gripper=method.endswith("hybrid"))
         build = build_silri
@@ -105,7 +107,7 @@ def test_fwbw_shared_explicit_root_keeps_actual_learner_paths_separate(tmp_path,
     monkeypatch.setattr("real_world_rl.loops.hil_serl.HilSerlLearnerLoop", Loop)
     root = tmp_path / "shared"
     args = HilSerlArgs(fwbw=True, exp_name="experiment", checkpoint_dir=str(root),
-                      log_dir=str(tmp_path), log_type="none", hidden_dim=8, discrete_hidden_dim=8,
+                      log_dir=str(tmp_path), log_type="none", net_arch=(8, 8), discrete_hidden_dim=8,
                       buffer_size=8, demo_buffer_size=8, buffer_device="cpu")
     for direction in ("forward", "backward"):
         hil_serl._run_learner(dataclasses.replace(args, fwbw_direction=direction))

@@ -27,18 +27,17 @@ def build_real_world_bc(args, env, eval_env, logger, checkpoint_dir):
     from real_world_rl.algorithms.bc import MaskedBC
 
     del checkpoint_dir
-    names = (
-        "buffer_size", "buffer_device", "batch_size", "offline_sampling", "actor_lr",
-        "weight_decay", "use_adamw", "lr_schedule", "lr_warmup_steps", "lr_decay_steps",
-        "lr_min_ratio", "grad_clip_norm", "actor_use_layer_norm", "actor_use_group_norm",
-        "num_groups", "actor_dropout_rate", "kernel_init", "backbone_type",
-        "std_parameterization", "tanh_squash", "seed", "device", "std_log", "log_freq",
-        "num_eval_steps", "save_replay_buffer",
-    )
-    kwargs = {name: getattr(args, name) for name in names}
+    from rl_garden.hyperparameters import params_kwargs
+    from rl_garden.hyperparameters.bc import BCParams
+    from rl_garden.hyperparameters.loop import OfflineRun, run_kwargs
+
+    kwargs = params_kwargs(args, BCParams)
+    kwargs.update(run_kwargs(
+        args, OfflineRun, checkpoint_dir=None, checkpoint_freq=0,
+        save_final_checkpoint=False,
+        eval_freq=args.eval_freq if eval_env is not None else 0,
+    ))
     kwargs.update(env=env, logger=logger, eval_env=eval_env,
-                  eval_freq=args.eval_freq if eval_env is not None else 0,
-                  checkpoint_dir=None, checkpoint_freq=0, save_final_checkpoint=False,
                   encoder_config=args.encoder if args.obs.is_visual else None,
                   obs_groups=resolve_obs_groups_config(args))
     return construct_agent(MaskedBC, **kwargs)
@@ -95,6 +94,8 @@ def run_real_world_bc(args: "RealWorldBCArgs") -> None:
                                            read_demo_contract(args.demo_dataset_paths))
 
         agent = build_real_world_bc(args, env, None, logger, checkpoint_dir=None)
+        if hasattr(agent, "run_config"):
+            agent.run_config = resolved_config
         if args.load_checkpoint is not None:
             from real_world_rl.contracts.checkpoint import load_with_action_contract
             load_with_action_contract(agent, args.load_checkpoint,

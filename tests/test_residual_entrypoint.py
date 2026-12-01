@@ -59,7 +59,7 @@ class _FakeEnv(gym.Env):
 def _args(**overrides) -> ResidualHilSerlArgs:
     kwargs = dict(
         teleop_device="fake",
-        hidden_dim=8,
+        net_arch=(8, 8),
         discrete_hidden_dim=8,
         buffer_size=16,
         buffer_device="cpu",

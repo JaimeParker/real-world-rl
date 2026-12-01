@@ -50,7 +50,7 @@ def _base_args(**overrides) -> HilSerlArgs:
     # see test_hil_actor_env_with_the_pico_takes_over_on_bind for the Pico over the device layer.)
     kwargs = dict(
         teleop_device="fake",
-        hidden_dim=8,
+        net_arch=(8, 8),
         discrete_hidden_dim=8,
         buffer_device="cpu",
     )
@@ -779,7 +779,7 @@ def test_hybrid_rejects_unsupported_bc_actor_checkpoint(residual):
         ResidualHilSerlArgs, build_residual_hil_serl,
     )
     if residual:
-        args = ResidualHilSerlArgs(residual_variant="hybrid", load_actor_checkpoint="bc.pt", buffer_device="cpu", hidden_dim=8, discrete_hidden_dim=8)
+        args = ResidualHilSerlArgs(residual_variant="hybrid", load_actor_checkpoint="bc.pt", buffer_device="cpu", net_arch=(8, 8), discrete_hidden_dim=8)
         builder = build_residual_hil_serl
     else:
         args = _base_args(load_actor_checkpoint="bc.pt")

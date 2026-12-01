@@ -116,6 +116,8 @@ def _run_learner(args) -> None:
     try:
 
         agent = build_rlpd(dataclasses.replace(args, load_checkpoint=None), env, None, logger=logger, checkpoint_dir=checkpoint_dir)
+        if hasattr(agent, "run_config"):
+            agent.run_config = resolved_config
 
         loop = SerlLearnerLoop(
             agent,

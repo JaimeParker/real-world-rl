@@ -254,3 +254,12 @@ def test_bc_runner_resume_restores_partial_replay_without_original_demos(monkeyp
         torch.testing.assert_close(replay_one[column], replay_two[column])
     checkpoint = torch.load(second / "final.pt", weights_only=False)
     assert checkpoint["metadata"]["global_update"] == 2
+
+
+def test_builder_honors_net_arch():
+    from real_world_rl.training.entrypoints.bc import build_real_world_bc
+    agent = build_real_world_bc(RealWorldBCArgs(net_arch=(13, 11), buffer_size=8,
+                                               buffer_device="cpu"), _FakeEnv(), None, None, None)
+    shapes = [tuple(value.shape) for value in agent.policy.state_dict().values()]
+    assert (13, 4) in shapes
+    assert (11, 13) in shapes

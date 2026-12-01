@@ -40,8 +40,6 @@ def build_residual_hil_serl(args, env, eval_env, logger, checkpoint_dir):
         residual_bc_weight=args.residual_bc_weight,
         base_provider_spec=args.base_provider,
         critic_only_updates=args.critic_only_updates,
-        # build_rlpd_hybrid does not forward std_parameterization and build_rlpd does not
-        # forward backup_entropy; pass both so the two variants read the same Args.
         std_parameterization=args.std_parameterization,
         backup_entropy=args.backup_entropy,
     )
@@ -189,6 +187,8 @@ def _run_learner(args) -> None:
     try:
 
         agent = build_residual_hil_serl(dataclasses.replace(args, load_checkpoint=None), env, None, logger=logger, checkpoint_dir=checkpoint_dir)
+        if hasattr(agent, "run_config"):
+            agent.run_config = resolved_config
         agent.init_demo_buffer(args.demo_buffer_size, args.demo_data_ratio)
 
         loop = residual.ResidualLearnerLoop(
@@ -306,7 +306,7 @@ class ResidualHilSerlArgs(HilSerlArgs):
     # teleop recordings) with zero base actions instead of failing; those rows are then
     # learned as residuals from a zero base.
     allow_base_less_demos: bool = False
-    # RLPD actor log-std parameterization (RLPDArgs has it; RLPDHybridArgs does not).
+    # Actor log-std parameterization shared by both variants.
     std_parameterization: Literal["exp", "uniform"] = "exp"
 
 

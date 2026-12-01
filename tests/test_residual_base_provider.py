@@ -140,9 +140,9 @@ def test_checkpoint_provider_rebuilds_a_two_gripper_rlpd_hybrid_checkpoint(tmp_p
     with torch.no_grad():
         expected = saved.policy.predict(obs, deterministic=True).clamp(-1.0, 1.0)
     torch.testing.assert_close(provider.select_action(obs), expected)
-    # Without the option the rebuilt head is 3-way and the 9-way weights do not load.
+    torch.testing.assert_close(_make(f"checkpoint:{path}?algo=rlpd_hybrid").select_action(obs), expected)
     with pytest.raises(RuntimeError):
-        _make(f"checkpoint:{path}?algo=rlpd_hybrid")
+        _make(f"checkpoint:{path}?algo=rlpd_hybrid&num_grippers=3")
 
 
 def test_checkpoint_provider_rejects_num_grippers_for_algorithms_without_a_gripper_head():
